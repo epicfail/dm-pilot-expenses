@@ -1,0 +1,32 @@
+schema_version: 1
+methodology_version: a39218b48cce42de443096e0924fbb069360fa76
+rules_version: field-test-step-1
+project_factors:
+  data:
+    value: ordinary
+    provenance: declared
+    reason: "Spending amounts, dates and categories; the repository holds invented data only"
+  exposure:
+    value: local
+    provenance: declared
+    reason: "A command-line program that runs on the user's device and offers no network service"
+  impact:
+    value: recoverable
+    provenance: declared
+    reason: "Errors are visible and can be fixed by hand"
+profile:
+  recommended: light
+  adopted: light
+permanent_derogations: []
+adopted_practices: []
+agent_data_policy:
+  allowed_providers: [anthropic]
+  excluded_paths: []
+review_conditions:
+  observable:
+    - "code that listens on a network port or sends data over the network"
+    - "import of bank statements or other banking and payment data"
+  declared:
+    - "the program is installed on a device reachable from other devices"
+  last_declared_check: 2026-12-04
+agent_trailer: false

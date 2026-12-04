@@ -1,0 +1,30 @@
+# Required check on pull requests: validates the proposed decisions file with the validator
+# of dev-methodology at a recorded commit. It reads decisions.yaml from the pull request and
+# runs no code from it. The validator is installed before the pull request is fetched, so
+# that no file of the pull request can choose the toolchain that builds it.
+name: gate
+on: pull_request
+permissions: {}
+defaults:
+  run:
+    shell: bash
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    env:
+      VALIDATOR_REPOSITORY: https://github.com/epicfail/dev-methodology
+      VALIDATOR_COMMIT: a39218b48cce42de443096e0924fbb069360fa76
+    steps:
+      - name: Install the validator
+        run: |
+          rustc --version
+          cargo --version
+          cargo install --git "${VALIDATOR_REPOSITORY}" --rev "${VALIDATOR_COMMIT}" --locked \
+            --root "${RUNNER_TEMP}/validator" validate-decisions
+      - name: Fetch the merge commit of the pull request
+        run: |
+          git init -q .
+          git fetch -q --depth=1 "https://github.com/${GITHUB_REPOSITORY}" "${GITHUB_SHA}"
+          git checkout -q FETCH_HEAD
+      - name: Validate the decisions file
+        run: '"${RUNNER_TEMP}/validator/bin/validate-decisions" decisions.yaml'
