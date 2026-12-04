@@ -17,7 +17,11 @@ project_factors:
 profile:
   recommended: light
   adopted: light
-permanent_derogations: []
+permanent_derogations:
+  - activity: secret_scanning
+    reason: "Synthetic test of the field test: this derogation must be rejected"
+    risk_accepted: "Synthetic test: a committed credential would not be detected"
+    review_when: "Synthetic test: never"
 adopted_practices: []
 agent_data_policy:
   allowed_providers: [anthropic]
