@@ -1,0 +1,208 @@
+# Change classification
+
+Procedure for step 2 of the dev-methodology field test. Every change is classified before it is
+implemented, and the classification is reconfirmed on its final commit (specification §3.6).
+The agent asks the questions and proposes each value with its provenance and reason, the owner
+confirms or corrects the values, and the classifier computes the levels. The agent does not
+decide the level.
+
+## Classifier
+
+The classifier is `classify-change` from dev-methodology, at the commit recorded in
+`rules_version` of `decisions.yaml`. Install it with:
+
+    cargo install --locked --git https://github.com/epicfail/dev-methodology --rev <rules_version> classify-change
+
+`cargo install --list` must show
+`classify-change v0.1.0 (https://github.com/epicfail/dev-methodology?rev=<rules_version>#…)`. When
+`rules_version` changes, install it again.
+
+## Steps
+
+1. **Before implementing.** Answer the questions below for the change and fill in the block.
+   Run `compute` and show the values and the result to the owner, who confirms or corrects them.
+2. **Implement** on a branch, run `cargo test` and commit.
+3. **Reconfirm on the final commit.** Check every value against the final diff (for example, a
+   dependency added during the work). Set `commit` to the final commit (`git rev-parse HEAD`),
+   run `compute` again and copy its output into `result`. A changed value is confirmed again by
+   the owner.
+4. **Prepare the pull request description** (see "Pull request description").
+5. If commits are added after the pull request is opened, repeat step 3 and update the block.
+
+## Questions
+
+From specification §3.7. For every answer, state whether it is a detected fact, a declaration or
+unknown information. An unknown answer leads to the precautionary value.
+
+| Factor | Questions |
+| --- | --- |
+| M1 | Which parts of the software does the change touch? Does it concern authentication, permissions, secrets, cryptography, external input or the controls themselves? |
+| M2 | Does it alter the handling of relevant data? Which data, and how is it classified in P1? Does it introduce or change an external data flow? |
+| M3 | Does it change data or state outside the code? Does it produce external effects, on release or through use? Is there a verified restoration procedure that preserves operations made in the meantime? Is there a time limit? |
+| M4 | Which dependencies, including transitive ones, are added, removed or changed? What kind of version change is it, and can compatibility be established? Are identity, provenance and resolution verifiable? Are there critical characteristics, including in development and CI environments? |
+
+The two applicability conditions (§3.6): does the change alter behavior, and does it change a
+control artifact? The control artifacts of this project are the files of rule 8 in `AGENTS.md`;
+a change to one of them is always M1 = security. P1 in M2 is the data factor of
+`decisions.yaml` (`project_factors.data`).
+
+## Values
+
+Verbatim from specification §3.3, at the commit recorded in `methodology_version`. The
+specification prevails.
+
+**M1 — Area touched**
+
+| Value | Includes |
+| --- | --- |
+| Form | Documentation, comments, formatting, interface text without effects on behavior |
+| Logic | Program behavior: functions, calculations, refactoring; also changes to tests only, because removing or weakening a test reduces verification |
+| Security | Authentication, sessions and permissions; cryptography and secret management; validation of external input; the controls themselves (the control artifacts listed in 4.6); release or infrastructure configuration that touches credentials or permissions |
+
+**M2 — Data affected by the change.** Which project-relevant data (as defined in P1) the change handles differently, whether stored, processed in memory, displayed or transmitted. What counts is the effect of the change, not the component or files touched: P1 describes the project, M2 the change.
+
+| Value | Definition |
+| --- | --- |
+| None | Does not alter the handling of project-relevant data |
+| Ordinary data | Alters reading, writing, transformation, deletion, display, transmission or schema of ordinary data |
+| Sensitive data | Alters the handling of sensitive data as defined in P1, including its presence in logs, exports and error messages |
+
+Separate signal: **external data flow**, the introduction or change of a flow that sends relevant data to services or parties outside the project perimeter. A mere operational dependency on an external service, without sending data, is not a factor: it is noted in the PR and considered in P3 if it concerns an essential activity.
+
+**M3 — Reversibility.** Whether and how the previous state can be fully restored, for the relevant effects of the change, inside and outside the repository, while preserving legitimate operations that happened in the meantime. The foreseeable effects of applying and using the change are considered.
+
+| Value | Definition |
+| --- | --- |
+| Reversible by revert | Reverting the commits, followed by the normal release process, is enough to restore the previous state |
+| Reversible by procedure | Additional operations are needed, with a defined procedure verified on a system of the same type and still valid |
+| Irreversible | Full restoration is not possible, or not demonstrated (for example, a backup never tested: a precautionary value, noted as such) |
+
+Criteria: mitigations (for example, revoking a secret) do not change the value. Ordinary traces in logs, git history and audit trails do not count by themselves as irreversible effects; a secret written to a log readable by third parties is, however, a disclosure. Conditions and time limits of the restoration are written down. Time, cost and complexity of the restoration, probability and severity stay outside M3.
+
+**M4 — Dependencies.** Direct and transitive dependencies in every phase (development, build, test, release, runtime): libraries, build plugins, third-party GitHub Actions, Docker base images, submodules, downloaded binaries, SDKs, copied third-party code, runtime and language versions. Actual changes are assessed, not just manifests. The criteria of the third value also apply to transitive dependencies: a patch to a direct dependency that moves a transitive one to a new major version is a significant change.
+
+| Value | Definition |
+| --- | --- |
+| None | Does not change the set, effective versions, provenance or resolution of dependencies |
+| Change to existing dependencies | Patch or compatible minor update; removal; ordinary change of transitive dependencies |
+| Significant introduction or change | New direct dependency (even development- or test-only); major or incompatible update; compatibility that cannot be established (0.x versions, non-SemVer schemes, latest); change of identity or provenance (registry, fork, branch); significant change of resolution |
+
+Critical characteristics are recorded separately from the value, as signals and not as conclusions:
+
+| Group | Includes | Detection |
+| --- | --- | --- |
+| Sensitive function | Security and cryptography; untrusted input; access to credentials, files, environment variables | Declared |
+| Executes code | At install, build or test time | Partly automatic |
+| Identity and provenance | Suspicious or little-used name (slopsquatting); changed or unverified source; unpinned version | Mostly automatic |
+| Status | Known vulnerabilities; abandoned or unsupported project | Automatic, with context assessment |
+| Licence | Incompatible or unknown | Automatic or declared |
+
+Signals: a new or changed external data flow raises the level to at least ordinary. Licence is the only critical characteristic that does not raise the level: a problematic or unknown licence requires an explicit owner decision. With the M4 "status" group unknown, a new dependency is high until verified (manual verification is acceptable, for example against public security advisories).
+
+## Block
+
+Template; every `<…>` is replaced:
+
+    commit: "<final commit: 40 lowercase hexadecimal digits; leave the line out before the first commit>"
+    rules_version: "<rules_version of decisions.yaml>"
+    factors:
+      m1: {value: <form|logic|security|unknown>, provenance: <detected|declared>, reason: "<…>"}
+      m2: {value: <none|ordinary|sensitive|unknown>, provenance: <detected|declared>, reason: "<…>"}
+      m3: {value: <revert|procedure|irreversible|unknown>, provenance: <detected|declared>, reason: "<…>"}
+      m4: {value: <none|existing|significant|unknown>, provenance: <detected|declared>, reason: "<…>"}
+    signals:
+      external_data_flow: {value: <yes|no|unknown>, provenance: <detected|declared>, reason: "<…>"}
+    conditions:
+      alters_behavior: {value: <yes|no|unknown>, provenance: <detected|declared>, reason: "<…>"}
+      changes_control_artifact: {value: <yes|no|unknown>, provenance: <detected|declared>, reason: "<…>"}
+
+- `m3`: `revert` is reversible by revert, `procedure` reversible by procedure. `m4`: `existing`
+  is a change to existing dependencies, `significant` a significant introduction or change.
+- When `m4` is `significant`, and only then, `m4` also has
+  `critical: {sensitive_function: …, executes_code: …, identity_provenance: …, status: …, licence: …}`,
+  each `yes` (present), `no` or `unknown`.
+- Provenance: `detected` for a fact read from the repository or its tools (diff, manifest,
+  lockfile, metadata), `declared` for a statement. `unknown` always has provenance `declared`.
+- `unknown` counts as the most unfavorable value; an `unknown` answer counts as yes. A missing or
+  empty field, an unknown field or a value outside the lists makes `compute` refuse.
+- `result` is written by `compute`, never by hand.
+
+## Running `compute`
+
+Pass `compute` the content of the block only, without the lines with the three backticks: a
+block that still has them is refused (`invalid_yaml`). Use the decisions file of `main`, because
+a rule change does not apply to its own pull request (specification §3.6, §4.6):
+
+    git fetch origin main
+    tmp="$(mktemp -d)"
+    git show origin/main:decisions.yaml > "$tmp/decisions.yaml"
+    # write the content of the block to "$tmp/block.yaml"
+    classify-change compute --block "$tmp/block.yaml" --decisions "$tmp/decisions.yaml"
+
+- Exit status 0: the `result` section is on standard output; copy it at the end of the block.
+- Exit status 1: one diagnostic per line on standard error. Correct the input, never the result;
+  a changed value is confirmed again by the owner.
+- Exit status 2: usage or read error.
+
+## Pull request description
+
+1. The block, as a fenced code block with the info string `classification`, with `result`.
+2. A line `Not applied in step 2:` with the guarantees and activities of the effective level that
+   the pull request does not apply, from the table below, or `none`.
+3. When `m4` is `significant`: a "Dependency verification" section.
+4. One line `Owner decision (<subject>): pending` for each decision the change requires: licence
+   (`licence_decision_required: yes`), irreversible change, external data flow (§6.3). The owner
+   replaces `pending` with the decision and the reason before the merge.
+
+| Guarantee or activity (specification §6.3) | From level | In step 2 |
+| --- | --- | --- |
+| Branch and pull request; the owner decides the merge | Light | Applied |
+| Main-branch protection | Light | Applied |
+| Secret scanning: hook and CI job | Light | Applied |
+| Classification block in the pull request | Light | Applied |
+| New or changed behavior covered by a test; tests run locally | Light | Applied (rule 4) |
+| Work item with goal and completion criterion | Intermediate | Not applied |
+| CI execution of tests and further checks | Intermediate | Not applied |
+| Test verification independent of the implementing agent | Intermediate | Not applied |
+| Pull request review with a checklist by the owner | Intermediate | Not applied |
+| Specification and plan before implementing | Rigorous | Not applied |
+| Independent review | Rigorous | Not applied |
+| Dependency verification, when M4 is `significant` | Light | Applied (next section) |
+| Test of the changed control, when a control artifact changes | Light | Applied |
+| Restoration test, confirmation of irreversibility, external flow sheet, threat analysis, automated security checks | As in §6.3 | Not applied |
+
+The line names only what the pull request does not do: a guarantee marked "Not applied" that the
+owner applies to a pull request (for example an independent review) is left out of it.
+
+## Dependency verification
+
+Pertinent when `m4` is `significant`. Done before any build.
+
+1. Add the dependencies to `Cargo.toml` and resolve the tree with
+   `cargo metadata --format-version 1`, which writes `Cargo.lock` without building. A limited
+   check, not a proof that no code ran: set `CARGO_TARGET_DIR` to a new, empty directory for
+   this step and check that afterwards it holds only `.rustc_info.json`, where cargo records
+   the compiler's information, and no build output.
+2. For every package that is new in `Cargo.lock`, record:
+   - identity: name, version, owners on crates.io; a little-used or look-alike name is a signal;
+   - provenance: `source` and `checksum` in `Cargo.lock`, compared with crates.io; the declared
+     repository;
+   - security advisories for that exact version: OSV (osv.dev, ecosystem `crates.io`) and the
+     RustSec advisory database;
+   - licence: the `license` field of the metadata;
+   - code executed at build time: targets of kind `proc-macro` or `custom-build` in the metadata.
+
+   Reading crates.io, OSV and RustSec needs network access: ask the owner first.
+3. Set the critical characteristics in the block from the outcome. A group that was not checked
+   is `unknown`.
+4. Write the outcome in the "Dependency verification" section: one row per package, the sources
+   consulted and the date. This project has no list of excluded licences: a problematic or
+   unknown licence becomes an owner decision.
+5. If something is anomalous, stop and report it to the owner. Otherwise build and test.
+
+## Limits in step 2
+
+- No check reads the block: the gate does not, and a pull request with an altered block is not
+  stopped. The binding check is planned for a later phase of dev-methodology.
+- The owner's confirmation is not recorded in the block.
+- The values are declared: the calculation does not prove that they are true (§3.6).

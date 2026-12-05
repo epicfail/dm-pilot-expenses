@@ -1,6 +1,6 @@
 schema_version: 1
 methodology_version: a39218b48cce42de443096e0924fbb069360fa76
-rules_version: field-test-step-1
+rules_version: 51e9c4e5fe3288d7d75f337b440b93ac8b8707f6
 project_factors:
   data:
     value: ordinary

@@ -7,6 +7,11 @@ pilot project of the dev-methodology field test.
 
 The project decisions are in `decisions.yaml` (decisions file, schema v1). Read them there.
 
+## Change classification
+
+Classify every change with the procedure in `docs/classification.md`: before implementing it,
+and again on its final commit.
+
 ## Rules
 
 1. One change per branch named `<type>/<slug>`, integrated through a pull request. Never
@@ -24,7 +29,7 @@ The project decisions are in `decisions.yaml` (decisions file, schema v1). Read 
    what changed and how you verified it.
 8. Control files change only in a pull request that contains nothing else: `AGENTS.md`,
    `CLAUDE.md`, `decisions.yaml`, `.githooks/`, `.github/`, `docs/emergency-procedure.md`,
-   `.gitleaks.toml`, `.gitleaksignore`, `.gitattributes`.
+   `docs/classification.md`, `.gitleaks.toml`, `.gitleaksignore`, `.gitattributes`.
 9. Protections are never bypassed: no `--no-verify`, no change to `core.hooksPath` other than
    the setup below.
 
