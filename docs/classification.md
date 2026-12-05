@@ -165,6 +165,14 @@ it together with any other network access.
    (`licence_decision_required: yes`), irreversible change, external data flow (§6.3). The owner
    replaces `pending` with the decision and the reason before the merge.
 
+From specification §6.3. The conditions are the `conditions` fields of the block; a guarantee
+that presupposes one names it in its row of the table below, and the others apply whatever the
+conditions:
+
+> "Levels are cumulative. Guarantees that presuppose a certain nature of the change apply only
+> when that condition holds, as recorded in the PR block (3.6): for example, tests only when
+> behavior changes."
+
 | Guarantee or activity (specification §6.3) | From level | In step 2 |
 | --- | --- | --- |
 | Branch and pull request; the owner decides the merge | Light | Applied |
@@ -174,17 +182,17 @@ it together with any other network access.
 | New or changed behavior covered by a test; tests run locally | Light | Applied (rule 4) |
 | Work item with goal and completion criterion | Intermediate | Not applied |
 | CI execution of tests and further checks | Intermediate | Not applied |
-| Test verification independent of the implementing agent | Intermediate | Not applied |
+| Test verification independent of the implementing agent, when `alters_behavior` is not `no` (specification §8.2: "tests, test verification") | Intermediate | Not applied |
 | Pull request review with a checklist by the owner | Intermediate | Not applied |
 | Specification and plan before implementing | Rigorous | Not applied |
 | Independent review | Rigorous | Not applied |
 | Dependency verification, when M4 is `significant` | Light | Applied (next section) |
 | Test of the changed control, when a control artifact changes | Light | Applied |
-| Restoration test, when `m3` is `procedure` | Light | Not applied |
-| Explicit owner confirmation before merge, when `m3` is `irreversible` | Light | Not applied |
-| External flow sheet (which data, to whom, why), when `external_data_flow` is `yes` | Light | Not applied |
-| Proportionate threat analysis, when `m1` is `security`, `m2` is `sensitive` or `external_data_flow` is `yes` | Rigorous | Not applied |
-| Automated security checks, when `m1` is `security` or `m2` is `sensitive` | Intermediate | Not applied |
+| Restoration test; earlier evidence is reused if still valid and on a system of the same type (when `m3` is `procedure`) | Light | Not applied |
+| Explicit owner confirmation before merge, distinguishing established from precautionary irreversibility (when `m3` is `irreversible`) | Light | Not applied |
+| External flow sheet: which data, to whom, why (when `external_data_flow` is `yes`) | Light | Not applied |
+| Proportionate threat analysis (when `m1` is `security`, `m2` is `sensitive` or `external_data_flow` is `yes`) | Rigorous | Not applied |
+| Automated security checks of the tech package (when `m1` is `security` or `m2` is `sensitive`) | Intermediate | Not applied |
 
 The line names only what the pull request does not do: a guarantee marked "Not applied" that the
 owner applies to a pull request (for example an independent review) is left out of it.
