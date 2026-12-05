@@ -22,7 +22,10 @@ The classifier is `classify-change` from dev-methodology, at the commit recorded
 1. **Before implementing.** Answer the questions below for the change and fill in the block.
    Run `compute` and show the values and the result to the owner, who confirms or corrects them.
    When `m4` is `significant`, follow the order in "Dependency verification".
-2. **Implement** on a branch, run `cargo test` and commit.
+2. **Implement** on a branch, run `cargo test` and commit. When `changes_control_artifact` is not
+   `no`, also test the changed control (specification §6.3: "it blocks what it must and lets
+   through what it must") and write in the pull request description how it was tested, on which
+   commit, and the outcome.
 3. **Reconfirm on the final commit.** Check every value against the final diff (for example, a
    dependency added during the work). Set `commit` to the final commit (`git rev-parse HEAD`),
    run `compute` again and copy its output into `result`. A changed value is confirmed again by
@@ -205,6 +208,12 @@ for every critical characteristic not yet checked; then the verification below, 
 build; then the block is updated with the outcome, `compute` runs again, and the owner confirms
 the updated values before the build.
 
+For a dependency of M4 that is not a package from crates.io (for example a third-party GitHub
+Action, a downloaded binary such as gitleaks in `secret-scan.yml`, a git source or a registry
+other than crates.io), check the same items from its actual source: identity, provenance,
+security advisories, licence and code executed; items 3 to 5 apply unchanged. Before any access,
+tell the owner which hosts the verification needs and wait for the authorization.
+
 1. Add the dependencies to `Cargo.toml` and resolve the tree with
    `cargo metadata --format-version 1`, which writes `Cargo.lock` without building. A limited
    check, not a proof that no code ran: set `CARGO_TARGET_DIR` to a new, empty directory for
@@ -219,7 +228,8 @@ the updated values before the build.
    - licence: the `license` field of the metadata;
    - code executed at build time: targets of kind `proc-macro` or `custom-build` in the metadata.
 
-   This verification contacts these hosts and no others: `index.crates.io`, `crates.io` and
+   For packages from crates.io, with no source replacement configured for cargo, this
+   verification contacts these hosts and no others: `index.crates.io`, `crates.io` and
    `static.crates.io` (cargo, to resolve and download the packages; crates.io redirects the
    downloads to `static.crates.io`), `crates.io` (API: owners and checksums), `api.osv.dev` (OSV)
    and `rustsec.org` (RustSec). Ask the owner to authorize them first.
