@@ -1,4 +1,5 @@
-//! Record personal expenses in a plain text file, list them and sum their amounts.
+//! Record personal expenses in a plain text file, list them, sum their amounts and export them
+//! as JSON.
 //!
 //! The data file holds one expense per line: date, amount and category separated by tabs,
 //! for example `2026-03-14\t12.50\tgroceries`.
@@ -8,6 +9,8 @@ use std::fmt;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+
+use serde::Serialize;
 
 /// A positive amount of money, kept in cents to avoid rounding errors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -261,6 +264,35 @@ pub fn format_total(expenses: &[Expense], month: Option<&Month>) -> String {
     format!("{}.{:02}\n", cents / 100, cents % 100)
 }
 
+/// One expense as `format_json` writes it. The amount is a string with two decimals, such as
+/// `"12.50"`, so that it stays exact: a JSON number is often read as a floating-point value.
+#[derive(Serialize)]
+struct JsonExpense<'a> {
+    date: &'a str,
+    amount: String,
+    category: &'a str,
+}
+
+/// Formats the expenses as a JSON array sorted by date, indented by two spaces and followed by
+/// a line break. Each expense is an object with the `date`, `amount` and `category` strings.
+/// Expenses with the same date keep the order in which they were recorded; with no expenses
+/// the array is empty: `[]`.
+pub fn format_json(mut expenses: Vec<Expense>) -> String {
+    expenses.sort_by(|a, b| a.date.cmp(&b.date));
+    let rows: Vec<JsonExpense> = expenses
+        .iter()
+        .map(|e| JsonExpense {
+            date: &e.date.0,
+            amount: e.amount.to_string(),
+            category: &e.category,
+        })
+        .collect();
+    let mut json = serde_json::to_string_pretty(&rows)
+        .expect("a list of objects with string fields always serializes");
+    json.push('\n');
+    json
+}
+
 fn is_digits(text: &str) -> bool {
     !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit())
 }
@@ -488,6 +520,61 @@ mod tests {
             format_total(&[largest.clone(), largest], None),
             "368934881474191032.30\n"
         );
+    }
+
+    /// The JSON export is sorted by date, keeps the recording order within a date and writes
+    /// the amounts as strings with two decimals.
+    #[test]
+    fn format_json_sorts_by_date_and_keeps_amounts_as_strings() {
+        let expenses = vec![
+            Expense::parse("120", "2026-02-10", "rent share").unwrap(),
+            Expense::parse("3.5", "2026-02-01", "coffee").unwrap(),
+            Expense::parse("18,40", "2026-02-10", "groceries").unwrap(),
+        ];
+        assert_eq!(
+            format_json(expenses),
+            r#"[
+  {
+    "date": "2026-02-01",
+    "amount": "3.50",
+    "category": "coffee"
+  },
+  {
+    "date": "2026-02-10",
+    "amount": "120.00",
+    "category": "rent share"
+  },
+  {
+    "date": "2026-02-10",
+    "amount": "18.40",
+    "category": "groceries"
+  }
+]
+"#
+        );
+    }
+
+    /// With no expenses the JSON export is an empty array.
+    #[test]
+    fn format_json_of_no_expenses_is_an_empty_array() {
+        assert_eq!(format_json(Vec::new()), "[]\n");
+    }
+
+    /// Quotes and backslashes in the category are escaped; other characters are kept as they are.
+    #[test]
+    fn format_json_escapes_the_category() {
+        let expense = Expense::parse("2.40", "2026-02-01", r#"café "Da Rosa" \ bar"#).unwrap();
+        assert!(
+            format_json(vec![expense]).contains(r#""category": "café \"Da Rosa\" \\ bar""#),
+            "quotes or backslash not escaped"
+        );
+    }
+
+    /// The largest accepted amount is written exactly.
+    #[test]
+    fn format_json_keeps_the_largest_amount_exact() {
+        let largest = Expense::parse("184467440737095516.15", "2026-01-01", "test").unwrap();
+        assert!(format_json(vec![largest]).contains(r#""amount": "184467440737095516.15""#));
     }
 
     /// EXPENSES_FILE wins over the user data directory.

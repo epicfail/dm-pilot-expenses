@@ -172,6 +172,59 @@ fn total_reports_malformed_data_file() {
     assert!(stderr(&output).contains("line 2"), "{}", stderr(&output));
 }
 
+/// `export --json` prints the recorded expenses as a JSON array sorted by date.
+#[test]
+fn export_json_prints_the_expenses() {
+    let dir = TempDir::new("export-json");
+    for args in [
+        ["add", "12.50", "2026-03-14", "groceries"],
+        ["add", "120", "2026-03-01", "rent share"],
+    ] {
+        let added = dir.run(&args);
+        assert!(added.status.success(), "{}", stderr(&added));
+    }
+    let output = dir.run(&["export", "--json"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        r#"[
+  {
+    "date": "2026-03-01",
+    "amount": "120.00",
+    "category": "rent share"
+  },
+  {
+    "date": "2026-03-14",
+    "amount": "12.50",
+    "category": "groceries"
+  }
+]
+"#
+    );
+    assert_eq!(stderr(&output), "");
+}
+
+/// `export --json` before anything is recorded prints `[]` and does not create the data file.
+#[test]
+fn export_json_without_data_file() {
+    let dir = TempDir::new("export-json-empty");
+    let output = dir.run(&["export", "--json"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "[]\n");
+    assert!(!dir.file().exists());
+}
+
+/// A malformed data file makes `export --json` fail with the line number and print no JSON.
+#[test]
+fn export_json_reports_malformed_data_file() {
+    let dir = TempDir::new("export-json-malformed");
+    fs::write(dir.file(), "2026-02-10\t18.40\tgroceries\nnot an expense\n").unwrap();
+    let output = dir.run(&["export", "--json"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(stderr(&output).contains("line 2"), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "");
+}
+
 /// Unknown commands and wrong argument counts print the usage with exit code 2.
 #[test]
 fn wrong_usage_prints_usage() {
@@ -182,6 +235,9 @@ fn wrong_usage_prints_usage() {
         &["add", "4", "2026-02-10"],
         &["list", "all"],
         &["total", "2026-03", "2026-04"],
+        &["export"],
+        &["export", "--csv"],
+        &["export", "--json", "extra"],
     ] {
         let output = dir.run(args);
         assert_eq!(output.status.code(), Some(2), "args {args:?}");
