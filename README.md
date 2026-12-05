@@ -21,6 +21,23 @@ List the recorded expenses, sorted by date:
 The amount is positive, with at most two decimals; both `.` and `,` work as decimal
 separator. Put a category that contains spaces in quotes, such as `"rent share"`.
 
+## Exit status
+
+- `0`: the command succeeded. `help`, `--help` and `-h` also exit with `0`, after printing
+  the usage on standard output.
+- `1`: the command failed, for example because of an invalid amount, date or category, a
+  malformed line in the data file, a data file that cannot be read or written, or no way to
+  locate the data file. A message that starts with `error:` on standard error gives the cause.
+- `2`: wrong usage, such as an unknown command or a wrong number of arguments. The usage is
+  printed on standard error.
+
+For example:
+
+    $ dm-pilot-expenses add 0 2026-03-14 groceries
+    error: invalid amount '0': expected a positive number with at most two decimals, such as 12.50
+    $ echo $?
+    1
+
 ## Data file
 
 The expenses are kept in a plain text file, one per line, with date, amount and category
