@@ -21,7 +21,11 @@ The classifier is `classify-change` from dev-methodology, at the commit recorded
 
 1. **Before implementing.** Answer the questions below for the change and fill in the block.
    Run `compute` and show the values and the result to the owner, who confirms or corrects them.
-2. **Implement** on a branch, run `cargo test` and commit.
+   When `m4` is `significant`, follow the order in "Dependency verification".
+2. **Implement** on a branch, run `cargo test` and commit. When `changes_control_artifact` is not
+   `no`, also test the changed control (specification §6.3: "it blocks what it must and lets
+   through what it must") and write in the pull request description how it was tested, on which
+   commit, and the outcome.
 3. **Reconfirm on the final commit.** Check every value against the final diff (for example, a
    dependency added during the work). Set `commit` to the final commit (`git rev-parse HEAD`),
    run `compute` again and copy its output into `result`. A changed value is confirmed again by
@@ -44,7 +48,12 @@ unknown information. An unknown answer leads to the precautionary value.
 The two applicability conditions (§3.6): does the change alter behavior, and does it change a
 control artifact? The control artifacts of this project are the files of rule 8 in `AGENTS.md`;
 a change to one of them is always M1 = security. P1 in M2 is the data factor of
-`decisions.yaml` (`project_factors.data`).
+`decisions.yaml` (`project_factors.data`). P2 in the definition of external input is the exposure
+factor of `decisions.yaml` (`project_factors.exposure`).
+
+The controls of this project are the pre-commit hook, the `gate` and `secret-scan` jobs and the
+classification with `compute`: a configuration that changes how one of them behaves is
+M1 = security, even when its file is not listed in rule 8.
 
 ## Values
 
@@ -55,9 +64,11 @@ specification prevails.
 
 | Value | Includes |
 | --- | --- |
-| Form | Documentation, comments, formatting, interface text without effects on behavior |
-| Logic | Program behavior: functions, calculations, refactoring; also changes to tests only, because removing or weakening a test reduces verification |
-| Security | Authentication, sessions and permissions; cryptography and secret management; validation of external input; the controls themselves (the control artifacts listed in 4.6); release or infrastructure configuration that touches credentials or permissions |
+| Form | Documentation, comments, formatting, interface text without effects on behavior; build, tool and repository configuration that changes neither the program's behavior, the execution or effectiveness of tests, nor a control, such as an ignore pattern for build output or a lockfile added without changing the resolved versions |
+| Logic | Program behavior: functions, calculations, refactoring; configuration that changes program behavior or the execution or effectiveness of tests; also changes to tests only, because removing or weakening a test reduces verification |
+| Security | Authentication, sessions and permissions; cryptography and secret management; validation of external input; the controls themselves (the control artifacts listed in 4.6); configuration that touches credentials or permissions, or changes the behavior of a control |
+
+**External input** is data supplied from outside the context controlled by the person who runs the program (its operator): for example, requests from network clients, input supplied by another process (including through standard input), or files received from third parties. Arguments, options and text entered directly by the operator of a program with local exposure (P2), environment variables set by that operator, and data files written and controlled only by the program are not external input. If those values or files are supplied or modified by another actor or process, they are external input. For programs with non-local exposure, client-supplied values are external input regardless of the interface.
 
 **M2 — Data affected by the change.** Which project-relevant data (as defined in P1) the change handles differently, whether stored, processed in memory, displayed or transmitted. What counts is the effect of the change, not the component or files touched: P1 describes the project, M2 the change.
 
@@ -91,7 +102,7 @@ Critical characteristics are recorded separately from the value, as signals and 
 
 | Group | Includes | Detection |
 | --- | --- | --- |
-| Sensitive function | Security and cryptography; untrusted input; access to credentials, files, environment variables | Declared |
+| Sensitive function | The change uses the dependency for security or cryptography, for external input, or to access credentials, files or environment variables. What counts is the use in the change, not every capability of the dependency | Declared |
 | Executes code | At install, build or test time | Partly automatic |
 | Identity and provenance | Suspicious or little-used name (slopsquatting); changed or unverified source; unpinned version | Mostly automatic |
 | Status | Known vulnerabilities; abandoned or unsupported project | Automatic, with context assessment |
@@ -139,6 +150,9 @@ a rule change does not apply to its own pull request (specification §3.6, §4.6
     # write the content of the block to "$tmp/block.yaml"
     classify-change compute --block "$tmp/block.yaml" --decisions "$tmp/decisions.yaml"
 
+`git fetch origin main` reads from the repository host, `github.com`: ask the owner to authorize
+it together with any other network access.
+
 - Exit status 0: the `result` section is on standard output; copy it at the end of the block.
 - Exit status 1: one diagnostic per line on standard error. Correct the input, never the result;
   a changed value is confirmed again by the owner.
@@ -152,7 +166,16 @@ a rule change does not apply to its own pull request (specification §3.6, §4.6
 3. When `m4` is `significant`: a "Dependency verification" section.
 4. One line `Owner decision (<subject>): pending` for each decision the change requires: licence
    (`licence_decision_required: yes`), irreversible change, external data flow (§6.3). The owner
-   replaces `pending` with the decision and the reason before the merge.
+   replaces `pending` with the decision and the reason before the merge; for an irreversible
+   change, the line also states whether the irreversibility is established or precautionary.
+
+From specification §6.3. The conditions are the `conditions` fields of the block; a guarantee
+that presupposes one names it in its row of the table below, and the others apply whatever the
+conditions:
+
+> "Levels are cumulative. Guarantees that presuppose a certain nature of the change apply only
+> when that condition holds, as recorded in the PR block (3.6): for example, tests only when
+> behavior changes."
 
 | Guarantee or activity (specification §6.3) | From level | In step 2 |
 | --- | --- | --- |
@@ -163,20 +186,33 @@ a rule change does not apply to its own pull request (specification §3.6, §4.6
 | New or changed behavior covered by a test; tests run locally | Light | Applied (rule 4) |
 | Work item with goal and completion criterion | Intermediate | Not applied |
 | CI execution of tests and further checks | Intermediate | Not applied |
-| Test verification independent of the implementing agent | Intermediate | Not applied |
+| Test verification independent of the implementing agent, when `alters_behavior` is not `no` (specification §8.2: "tests, test verification") | Intermediate | Not applied |
 | Pull request review with a checklist by the owner | Intermediate | Not applied |
 | Specification and plan before implementing | Rigorous | Not applied |
 | Independent review | Rigorous | Not applied |
 | Dependency verification, when M4 is `significant` | Light | Applied (next section) |
 | Test of the changed control, when a control artifact changes | Light | Applied |
-| Restoration test, confirmation of irreversibility, external flow sheet, threat analysis, automated security checks | As in §6.3 | Not applied |
+| Restoration test; earlier evidence is reused if still valid and on a system of the same type (when `m3` is `procedure`) | Light | Not applied |
+| Explicit owner confirmation before merge, distinguishing established from precautionary irreversibility (when `m3` is `irreversible`) | Light | Applied (item 4) |
+| External flow sheet: which data, to whom, why (when `external_data_flow` is `yes`) | Light | Not applied |
+| Proportionate threat analysis (when `m1` is `security`, `m2` is `sensitive` or `external_data_flow` is `yes`) | Rigorous | Not applied |
+| Automated security checks of the tech package (when `m1` is `security` or `m2` is `sensitive`) | Intermediate | Not applied |
 
 The line names only what the pull request does not do: a guarantee marked "Not applied" that the
 owner applies to a pull request (for example an independent review) is left out of it.
 
 ## Dependency verification
 
-Pertinent when `m4` is `significant`. Done before any build.
+Pertinent when `m4` is `significant`. The order is: the first `compute` of step 1 uses `unknown`
+for every critical characteristic not yet checked; then the verification below, before any
+build; then the block is updated with the outcome, `compute` runs again, and the owner confirms
+the updated values before the build.
+
+For a dependency of M4 that is not a package from crates.io (for example a third-party GitHub
+Action, a downloaded binary such as gitleaks in `secret-scan.yml`, a git source or a registry
+other than crates.io), check the same items from its actual source: identity, provenance,
+security advisories, licence and code executed; items 3 to 5 apply unchanged. Before any access,
+tell the owner which hosts the verification needs and wait for the authorization.
 
 1. Add the dependencies to `Cargo.toml` and resolve the tree with
    `cargo metadata --format-version 1`, which writes `Cargo.lock` without building. A limited
@@ -192,13 +228,18 @@ Pertinent when `m4` is `significant`. Done before any build.
    - licence: the `license` field of the metadata;
    - code executed at build time: targets of kind `proc-macro` or `custom-build` in the metadata.
 
-   Reading crates.io, OSV and RustSec needs network access: ask the owner first.
+   For packages from crates.io, with no source replacement configured for cargo, this
+   verification contacts these hosts and no others: `index.crates.io`, `crates.io` and
+   `static.crates.io` (cargo, to resolve and download the packages; crates.io redirects the
+   downloads to `static.crates.io`), `crates.io` (API: owners and checksums), `api.osv.dev` (OSV)
+   and `rustsec.org` (RustSec). Ask the owner to authorize them first.
 3. Set the critical characteristics in the block from the outcome. A group that was not checked
    is `unknown`.
 4. Write the outcome in the "Dependency verification" section: one row per package, the sources
    consulted and the date. This project has no list of excluded licences: a problematic or
    unknown licence becomes an owner decision.
-5. If something is anomalous, stop and report it to the owner. Otherwise build and test.
+5. If something is anomalous, stop and report it to the owner. Otherwise update the block, run
+   `compute` again and stop for the owner's confirmation; then build and test.
 
 ## Limits in step 2
 
