@@ -18,6 +18,15 @@ List the recorded expenses, sorted by date:
     2026-03-01  120.00  rent share
     2026-03-14   12.50  groceries
 
+Print the sum of the recorded amounts, of all expenses or of one month (`YYYY-MM`) only:
+
+    $ dm-pilot-expenses total
+    132.50
+    $ dm-pilot-expenses total 2026-02
+    0.00
+
+The sum is `0.00` when nothing is recorded, or nothing in that month.
+
 The amount is positive, with at most two decimals; both `.` and `,` work as decimal
 separator. Put a category that contains spaces in quotes, such as `"rent share"`.
 
@@ -25,9 +34,10 @@ separator. Put a category that contains spaces in quotes, such as `"rent share"`
 
 - `0`: the command succeeded. `help`, `--help` and `-h` also exit with `0`, after printing
   the usage on standard output.
-- `1`: the command failed, for example because of an invalid amount, date or category, a
-  malformed line in the data file, a data file that cannot be read or written, or no way to
-  locate the data file. A message that starts with `error:` on standard error gives the cause.
+- `1`: the command failed, for example because of an invalid amount, date, category or
+  month, a malformed line in the data file, a data file that cannot be read or written, or no
+  way to locate the data file. A message that starts with `error:` on standard error gives the
+  cause.
 - `2`: wrong usage, such as an unknown command or a wrong number of arguments. The usage is
   printed on standard error.
 
