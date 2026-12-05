@@ -168,7 +168,8 @@ a rule change does not apply to its own pull request (specification §3.6, §4.6
 | Specification and plan before implementing | Rigorous | Not applied |
 | Independent review | Rigorous | Not applied |
 | Dependency verification, when M4 is `significant` | Light | Applied (next section) |
-| Other specific activities, when pertinent: restoration test, confirmation of irreversibility, external flow sheet, test of the changed control, threat analysis, automated security checks | As in §6.3 | Not applied |
+| Test of the changed control, when a control artifact changes | Light | Applied |
+| Restoration test, confirmation of irreversibility, external flow sheet, threat analysis, automated security checks | As in §6.3 | Not applied |
 
 The line names only what the pull request does not do: a guarantee marked "Not applied" that the
 owner applies to a pull request (for example an independent review) is left out of it.
