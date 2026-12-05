@@ -27,6 +27,25 @@ Print the sum of the recorded amounts, of all expenses or of one month (`YYYY-MM
 
 The sum is `0.00` when nothing is recorded, or nothing in that month.
 
+Print the recorded expenses as JSON, sorted by date, for use in other programs:
+
+    $ dm-pilot-expenses export --json
+    [
+      {
+        "date": "2026-03-01",
+        "amount": "120.00",
+        "category": "rent share"
+      },
+      {
+        "date": "2026-03-14",
+        "amount": "12.50",
+        "category": "groceries"
+      }
+    ]
+
+The amount is a string with two decimals, so that it stays exact. The output is `[]` when
+nothing is recorded.
+
 The amount is positive, with at most two decimals; both `.` and `,` work as decimal
 separator. Put a category that contains spaces in quotes, such as `"rent share"`.
 
@@ -38,8 +57,8 @@ separator. Put a category that contains spaces in quotes, such as `"rent share"`
   month, a malformed line in the data file, a data file that cannot be read or written, or no
   way to locate the data file. A message that starts with `error:` on standard error gives the
   cause.
-- `2`: wrong usage, such as an unknown command or a wrong number of arguments. The usage is
-  printed on standard error.
+- `2`: wrong usage, such as an unknown command, a wrong number of arguments or `export`
+  without `--json`. The usage is printed on standard error.
 
 For example:
 

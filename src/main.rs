@@ -1,6 +1,8 @@
 use std::process::ExitCode;
 
-use dm_pilot_expenses::{Expense, Month, append, data_file, format_list, format_total, load};
+use dm_pilot_expenses::{
+    Expense, Month, append, data_file, format_json, format_list, format_total, load,
+};
 
 const USAGE: &str = "\
 Usage:
@@ -10,6 +12,8 @@ Usage:
       List the recorded expenses sorted by date
   dm-pilot-expenses total [YYYY-MM]
       Print the sum of the recorded amounts, of all expenses or of one month only
+  dm-pilot-expenses export --json
+      Print the recorded expenses as JSON, sorted by date
 
 The amount is positive, with at most two decimals. The date is in the YYYY-MM-DD format.
 The expenses are kept in the file named by EXPENSES_FILE, or by default in
@@ -24,6 +28,7 @@ fn main() -> ExitCode {
         ["list"] => list(),
         ["total"] => total(None),
         ["total", month] => total(Some(*month)),
+        ["export", "--json"] => export_json(),
         ["help" | "--help" | "-h"] => {
             print!("{USAGE}");
             return ExitCode::SUCCESS;
@@ -59,5 +64,11 @@ fn total(month: Option<&str>) -> Result<(), String> {
     let month = month.map(Month::parse).transpose()?;
     let expenses = load(&data_file(|name| std::env::var_os(name))?)?;
     print!("{}", format_total(&expenses, month.as_ref()));
+    Ok(())
+}
+
+fn export_json() -> Result<(), String> {
+    let expenses = load(&data_file(|name| std::env::var_os(name))?)?;
+    print!("{}", format_json(expenses));
     Ok(())
 }
