@@ -163,7 +163,8 @@ it together with any other network access.
 3. When `m4` is `significant`: a "Dependency verification" section.
 4. One line `Owner decision (<subject>): pending` for each decision the change requires: licence
    (`licence_decision_required: yes`), irreversible change, external data flow (§6.3). The owner
-   replaces `pending` with the decision and the reason before the merge.
+   replaces `pending` with the decision and the reason before the merge; for an irreversible
+   change, the line also states whether the irreversibility is established or precautionary.
 
 From specification §6.3. The conditions are the `conditions` fields of the block; a guarantee
 that presupposes one names it in its row of the table below, and the others apply whatever the
@@ -189,7 +190,7 @@ conditions:
 | Dependency verification, when M4 is `significant` | Light | Applied (next section) |
 | Test of the changed control, when a control artifact changes | Light | Applied |
 | Restoration test; earlier evidence is reused if still valid and on a system of the same type (when `m3` is `procedure`) | Light | Not applied |
-| Explicit owner confirmation before merge, distinguishing established from precautionary irreversibility (when `m3` is `irreversible`) | Light | Not applied |
+| Explicit owner confirmation before merge, distinguishing established from precautionary irreversibility (when `m3` is `irreversible`) | Light | Applied (item 4) |
 | External flow sheet: which data, to whom, why (when `external_data_flow` is `yes`) | Light | Not applied |
 | Proportionate threat analysis (when `m1` is `security`, `m2` is `sensitive` or `external_data_flow` is `yes`) | Rigorous | Not applied |
 | Automated security checks of the tech package (when `m1` is `security` or `m2` is `sensitive`) | Intermediate | Not applied |
