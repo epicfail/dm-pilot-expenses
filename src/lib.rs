@@ -1,4 +1,4 @@
-//! Record personal expenses in a plain text file and list them.
+//! Record personal expenses in a plain text file, list them and sum their amounts.
 //!
 //! The data file holds one expense per line: date, amount and category separated by tabs,
 //! for example `2026-03-14\t12.50\tgroceries`.
@@ -94,6 +94,28 @@ impl Date {
 impl fmt::Display for Date {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
+    }
+}
+
+/// A calendar month in the `YYYY-MM` format.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Month(String);
+
+impl Month {
+    /// Parses a month in the `YYYY-MM` format, such as `2026-03`.
+    pub fn parse(text: &str) -> Result<Month, String> {
+        // A valid month followed by `-01` is a valid date, and only then.
+        if text.len() != 7 || Date::parse(&format!("{text}-01")).is_err() {
+            return Err(format!(
+                "invalid month '{text}': expected YYYY-MM, such as 2026-03"
+            ));
+        }
+        Ok(Month(text.to_string()))
+    }
+
+    /// Tells whether the date falls in this month.
+    fn contains(&self, date: &Date) -> bool {
+        date.0.starts_with(&self.0)
     }
 }
 
@@ -227,6 +249,18 @@ pub fn format_list(mut expenses: Vec<Expense>) -> String {
         .collect()
 }
 
+/// Formats the sum of the amounts, such as `132.50`: of all expenses, or of those in `month`
+/// only when it is given. The sum is `0.00` when no expense counts.
+pub fn format_total(expenses: &[Expense], month: Option<&Month>) -> String {
+    // Each amount fits in a u64; the sum is kept in a u128 so that it cannot overflow.
+    let cents: u128 = expenses
+        .iter()
+        .filter(|e| month.is_none_or(|month| month.contains(&e.date)))
+        .map(|e| u128::from(e.amount.0))
+        .sum();
+    format!("{}.{:02}\n", cents / 100, cents % 100)
+}
+
 fn is_digits(text: &str) -> bool {
     !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit())
 }
@@ -352,6 +386,33 @@ mod tests {
         }
     }
 
+    /// Months in the YYYY-MM format are accepted.
+    #[test]
+    fn month_accepts_existing_months() {
+        for text in ["2026-03", "2026-12", "2024-01"] {
+            assert_eq!(Month::parse(text).unwrap(), Month(text.to_string()));
+        }
+    }
+
+    /// Months that do not exist or are not in the YYYY-MM format are refused.
+    #[test]
+    fn month_rejects_invalid_text() {
+        for text in [
+            "",
+            "2026-13",
+            "2026-00",
+            "2026-3",
+            "26-03",
+            "2026/03",
+            "202603",
+            "2026-03x",
+            "2026-03-14",
+            "20é-03",
+        ] {
+            assert!(Month::parse(text).is_err(), "input {text:?} was accepted");
+        }
+    }
+
     /// The category is trimmed and must not be empty or contain control characters.
     #[test]
     fn expense_checks_the_category() {
@@ -401,6 +462,32 @@ mod tests {
     #[test]
     fn format_list_reports_no_expenses() {
         assert_eq!(format_list(Vec::new()), "No expenses recorded.\n");
+    }
+
+    /// The total sums all amounts, or those of the given month only; with none it is 0.00.
+    #[test]
+    fn format_total_sums_all_or_one_month() {
+        let expenses = vec![
+            Expense::parse("120", "2026-02-10", "rent share").unwrap(),
+            Expense::parse("3.5", "2026-03-01", "coffee").unwrap(),
+            Expense::parse("18.40", "2026-02-28", "groceries").unwrap(),
+        ];
+        let month = |text| Month::parse(text).unwrap();
+        assert_eq!(format_total(&expenses, None), "141.90\n");
+        assert_eq!(format_total(&expenses, Some(&month("2026-02"))), "138.40\n");
+        assert_eq!(format_total(&expenses, Some(&month("2026-03"))), "3.50\n");
+        assert_eq!(format_total(&expenses, Some(&month("2025-02"))), "0.00\n");
+        assert_eq!(format_total(&[], None), "0.00\n");
+    }
+
+    /// The total of amounts that together exceed a u64 number of cents is still exact.
+    #[test]
+    fn format_total_does_not_overflow() {
+        let largest = Expense::parse("184467440737095516.15", "2026-01-01", "test").unwrap();
+        assert_eq!(
+            format_total(&[largest.clone(), largest], None),
+            "368934881474191032.30\n"
+        );
     }
 
     /// EXPENSES_FILE wins over the user data directory.

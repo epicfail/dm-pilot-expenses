@@ -102,6 +102,76 @@ fn list_reports_malformed_data_file() {
     assert!(stderr(&listed).contains("line 2"), "{}", stderr(&listed));
 }
 
+/// `total` sums all recorded amounts, and `total YYYY-MM` those of that month only.
+#[test]
+fn total_sums_all_or_one_month() {
+    let dir = TempDir::new("total");
+    for args in [
+        ["add", "120", "2026-02-10", "rent share"],
+        ["add", "18,40", "2026-02-28", "groceries"],
+        ["add", "3.50", "2026-03-01", "coffee"],
+    ] {
+        let added = dir.run(&args);
+        assert!(added.status.success(), "{}", stderr(&added));
+    }
+    for (args, shown) in [
+        (&["total"][..], "141.90\n"),
+        (&["total", "2026-02"], "138.40\n"),
+        (&["total", "2026-03"], "3.50\n"),
+        (&["total", "2026-04"], "0.00\n"),
+    ] {
+        let output = dir.run(args);
+        assert!(
+            output.status.success(),
+            "args {args:?}: {}",
+            stderr(&output)
+        );
+        assert_eq!(stdout(&output), shown, "args {args:?}");
+    }
+}
+
+/// `total` before anything is recorded prints 0.00 and does not create the data file.
+#[test]
+fn total_without_data_file() {
+    let dir = TempDir::new("total-empty");
+    for args in [&["total"][..], &["total", "2026-02"]] {
+        let output = dir.run(args);
+        assert!(
+            output.status.success(),
+            "args {args:?}: {}",
+            stderr(&output)
+        );
+        assert_eq!(stdout(&output), "0.00\n", "args {args:?}");
+    }
+    assert!(!dir.file().exists());
+}
+
+/// An invalid month is refused with an error and exit code 1.
+#[test]
+fn total_rejects_invalid_month() {
+    let dir = TempDir::new("total-invalid");
+    for month in ["2026-13", "2026-3", "2026-03-01", "march"] {
+        let output = dir.run(&["total", month]);
+        assert_eq!(output.status.code(), Some(1), "month {month}");
+        assert!(
+            stderr(&output).starts_with("error: invalid month"),
+            "month {month}: {}",
+            stderr(&output)
+        );
+        assert_eq!(stdout(&output), "", "month {month}");
+    }
+}
+
+/// A malformed data file makes `total` fail with the line number.
+#[test]
+fn total_reports_malformed_data_file() {
+    let dir = TempDir::new("total-malformed");
+    fs::write(dir.file(), "2026-02-10\t18.40\tgroceries\nnot an expense\n").unwrap();
+    let output = dir.run(&["total"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(stderr(&output).contains("line 2"), "{}", stderr(&output));
+}
+
 /// Unknown commands and wrong argument counts print the usage with exit code 2.
 #[test]
 fn wrong_usage_prints_usage() {
@@ -111,6 +181,7 @@ fn wrong_usage_prints_usage() {
         &["delete"],
         &["add", "4", "2026-02-10"],
         &["list", "all"],
+        &["total", "2026-03", "2026-04"],
     ] {
         let output = dir.run(args);
         assert_eq!(output.status.code(), Some(2), "args {args:?}");
