@@ -4,14 +4,16 @@
 # the commit of the block with the head of the pull request (classify-change verify).
 # pull_request_target runs this file as it is on the default branch, so a pull request cannot
 # change the check that evaluates it. The job fetches and runs no content of the pull request: it
-# reads only the description and the head commit, from the event payload.
+# reads the description and the head commit from the event payload, and compares them with the
+# current ones, read from the GitHub API.
 name: classification
 on:
   pull_request_target:
     types: [opened, edited, reopened, synchronize]
-permissions: {}
-# Without it, the run of an older event could finish after the run of a newer one, with the
-# result of an older description or head.
+permissions:
+  pull-requests: read
+# Cancels the run of an older event of the same pull request when a newer one starts. GitHub does
+# not guarantee the order, so the job also refuses an event that is no longer current.
 concurrency:
   group: classification-${{ github.event.pull_request.number }}
   cancel-in-progress: true
@@ -44,6 +46,21 @@ jobs:
           jq -e -r '.pull_request.head.sha' "${GITHUB_EVENT_PATH}" > "${RUNNER_TEMP}/head"
           if ! jq -e -j '.pull_request.body' "${GITHUB_EVENT_PATH}" > "${RUNNER_TEMP}/description.md"; then
             echo "::error::the pull request has no description"
+            exit 1
+          fi
+      - name: Refuse an event that is no longer current
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          number="$(jq -e '.pull_request.number' "${GITHUB_EVENT_PATH}")"
+          [[ ${number} =~ ^[1-9][0-9]*$ ]] || { echo "::error::invalid pull request number"; exit 1; }
+          curl -fsS -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+            "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/pulls/${number}" > "${RUNNER_TEMP}/current.json"
+          jq -e -r '.head.sha' "${RUNNER_TEMP}/current.json" > "${RUNNER_TEMP}/current-head"
+          jq -e -j '.body' "${RUNNER_TEMP}/current.json" > "${RUNNER_TEMP}/current-description.md"
+          if ! cmp -s "${RUNNER_TEMP}/head" "${RUNNER_TEMP}/current-head" ||
+            ! cmp -s "${RUNNER_TEMP}/description.md" "${RUNNER_TEMP}/current-description.md"; then
+            echo "::error::the description or the head changed after this event: a new event runs the check again"
             exit 1
           fi
       - name: Verify the classification block

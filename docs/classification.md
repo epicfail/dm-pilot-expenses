@@ -184,7 +184,9 @@ The `classification` check (`.github/workflows/classification.yml`) reads the de
   decisions file of `main`.
 
 The check runs again when the description is edited and when commits are pushed: after a push,
-update `commit` (step 5).
+update `commit` (step 5). Each run also compares the description and the head of the event that
+started it with the current ones, and is refused when they differ. Re-running a run refused for
+this reason does not clear it: make a new event, for example edit the description.
 
 From specification §6.3. The conditions are the `conditions` fields of the block; a guarantee
 that presupposes one names it in its row of the table below, and the others apply whatever the

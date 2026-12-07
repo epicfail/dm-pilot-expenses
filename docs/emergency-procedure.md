@@ -19,9 +19,10 @@ the pull request changes them (`pull_request_target`). A fix pull request is the
 by the broken check itself: the first way works only if that pull request passes it. Otherwise
 the second way applies when the cause is external, and the pilot stops when it is not. Until the
 end of step 3 of the dev-methodology field test, the workflow of `classification` does not
-change once the check is required. Nor does `rules_version` in `decisions.yaml`, while
-`classification` is required, until the end of step 3: a value that the check cannot read or
-install would make every later pull request fail, a fix included.
+change once the check is required. Nor does `decisions.yaml`, while `classification` is
+required, until the end of step 3: a `rules_version` that the check cannot read or install would
+make every later pull request fail, a fix included, and a change on `main` does not run the check
+again on the pull requests already open.
 
 The fix pull request can stay blocked too. In that case the pilot stops: nothing is merged
 until the check passes, and the problem is written in the record of the field test.
