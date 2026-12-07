@@ -51,9 +51,9 @@ a change to one of them is always M1 = security. P1 in M2 is the data factor of
 `decisions.yaml` (`project_factors.data`). P2 in the definition of external input is the exposure
 factor of `decisions.yaml` (`project_factors.exposure`).
 
-The controls of this project are the pre-commit hook, the `gate` and `secret-scan` jobs and the
-classification with `compute`: a configuration that changes how one of them behaves is
-M1 = security, even when its file is not listed in rule 8.
+The controls of this project are the pre-commit hook, the `gate`, `secret-scan` and
+`classification` jobs and the classification with `compute`: a configuration that changes how
+one of them behaves is M1 = security, even when its file is not listed in rule 8.
 
 ## Values
 
@@ -169,6 +169,23 @@ it together with any other network access.
    replaces `pending` with the decision and the reason before the merge; for an irreversible
    change, the line also states whether the irreversibility is established or precautionary.
 
+The `classification` check (`.github/workflows/classification.yml`) reads the description with
+`classify-change verify` and refuses it unless all of the following hold (rules in
+`tools/classify-change/README.md` of dev-methodology, section "Verify", at `rules_version`):
+
+- exactly one block, from a line that is exactly ```` ```classification ```` to a line that is
+  exactly ```` ``` ````;
+- no other line contains ```` ``` ```` or `~~~`: no other fenced code block anywhere;
+- no HTML anywhere, code spans and the block included: no `<` followed by a letter, `/`, `!` or
+  `?`. Write placeholders without angle brackets, for example `COMMIT`, not `<commit>`;
+- no `$$` anywhere;
+- UTF-8 text, with a carriage return only before a line feed;
+- `commit` is the head of the pull request, and `result` is the output of `compute` with the
+  decisions file of `main`.
+
+The check runs again when the description is edited and when commits are pushed: after a push,
+update `commit` (step 5).
+
 From specification §6.3. The conditions are the `conditions` fields of the block; a guarantee
 that presupposes one names it in its row of the table below, and the others apply whatever the
 conditions:
@@ -243,7 +260,7 @@ tell the owner which hosts the verification needs and wait for the authorization
 
 ## Limits in step 2
 
-- No check reads the block: the gate does not, and a pull request with an altered block is not
-  stopped. The binding check is planned for a later phase of dev-methodology.
+- The `classification` check reads the block (see "Pull request description"); it stops the
+  merge only while the ruleset of `main` requires it.
 - The owner's confirmation is not recorded in the block.
 - The values are declared: the calculation does not prove that they are true (§3.6).

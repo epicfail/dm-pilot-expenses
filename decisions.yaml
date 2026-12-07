@@ -1,6 +1,6 @@
 schema_version: 1
 methodology_version: 5bd16e4a3d80bbd54a9ac9449df2b9e6a049874c
-rules_version: 51e9c4e5fe3288d7d75f337b440b93ac8b8707f6
+rules_version: cdcf3174153c672c02c7094227a5b6942eac93ec
 project_factors:
   data:
     value: ordinary
