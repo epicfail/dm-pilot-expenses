@@ -12,11 +12,8 @@ on:
     types: [opened, edited, reopened, synchronize]
 permissions:
   pull-requests: read
-# Cancels the run of an older event of the same pull request when a newer one starts. GitHub does
-# not guarantee the order, so the job also refuses an event that is no longer current.
-concurrency:
-  group: classification-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+# No concurrency group: groups are shared by every workflow of the repository, so a pull request
+# could cancel this check. The job refuses an event that is no longer current instead.
 defaults:
   run:
     shell: bash
