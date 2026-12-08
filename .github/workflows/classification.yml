@@ -1,0 +1,66 @@
+# Binding check of the change classification, step 3 of the dev-methodology field test. It reads
+# the classification block in the pull request description, recomputes the result with
+# classify-change at the rules_version of the decisions file of main, and compares the result and
+# the commit of the block with the head of the pull request (classify-change verify).
+# pull_request_target runs this file as it is on the default branch, so a pull request cannot
+# change the check that evaluates it. The job fetches and runs no content of the pull request: it
+# reads the description and the head commit from the event payload, and compares them with the
+# current ones, read from the GitHub API.
+name: classification
+on:
+  pull_request_target:
+    types: [opened, edited, reopened, synchronize]
+permissions:
+  pull-requests: read
+# No concurrency group: groups are shared by every workflow of the repository, so a pull request
+# could cancel this check. The job refuses an event that is no longer current instead.
+defaults:
+  run:
+    shell: bash
+jobs:
+  classification:
+    runs-on: ubuntu-latest
+    env:
+      CLASSIFIER_REPOSITORY: https://github.com/epicfail/dev-methodology
+    steps:
+      - name: Read the decisions file of main
+        run: |
+          echo "decisions.yaml at ${GITHUB_SHA}"
+          git init -q --bare "${RUNNER_TEMP}/main.git"
+          git -C "${RUNNER_TEMP}/main.git" fetch -q --depth=1 "https://github.com/${GITHUB_REPOSITORY}" "${GITHUB_SHA}"
+          git -C "${RUNNER_TEMP}/main.git" show FETCH_HEAD:decisions.yaml > "${RUNNER_TEMP}/decisions.yaml"
+      - name: Install the classifier at rules_version
+        run: |
+          mapfile -t lines < <(grep '^rules_version:' "${RUNNER_TEMP}/decisions.yaml")
+          if [[ ${#lines[@]} -ne 1 || ! ${lines[0]} =~ ^rules_version:\ ([0-9a-f]{40})$ ]]; then
+            echo "::error::decisions.yaml of main must have one line rules_version: with 40 lowercase hexadecimal digits"
+            exit 1
+          fi
+          cargo install --git "${CLASSIFIER_REPOSITORY}" --rev "${BASH_REMATCH[1]}" --locked \
+            --root "${RUNNER_TEMP}/classifier" classify-change
+      - name: Read the pull request from the event
+        run: |
+          jq -e -r '.pull_request.head.sha' "${GITHUB_EVENT_PATH}" > "${RUNNER_TEMP}/head"
+          if ! jq -e -j '.pull_request.body' "${GITHUB_EVENT_PATH}" > "${RUNNER_TEMP}/description.md"; then
+            echo "::error::the pull request has no description"
+            exit 1
+          fi
+      - name: Refuse an event that is no longer current
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          number="$(jq -e '.pull_request.number' "${GITHUB_EVENT_PATH}")"
+          [[ ${number} =~ ^[1-9][0-9]*$ ]] || { echo "::error::invalid pull request number"; exit 1; }
+          curl -fsS -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+            "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/pulls/${number}" > "${RUNNER_TEMP}/current.json"
+          jq -e -r '.head.sha' "${RUNNER_TEMP}/current.json" > "${RUNNER_TEMP}/current-head"
+          jq -e -j '.body' "${RUNNER_TEMP}/current.json" > "${RUNNER_TEMP}/current-description.md"
+          if ! cmp -s "${RUNNER_TEMP}/head" "${RUNNER_TEMP}/current-head" ||
+            ! cmp -s "${RUNNER_TEMP}/description.md" "${RUNNER_TEMP}/current-description.md"; then
+            echo "::error::the description or the head changed after this event: a new event runs the check again"
+            exit 1
+          fi
+      - name: Verify the classification block
+        run: |
+          "${RUNNER_TEMP}/classifier/bin/classify-change" verify --description "${RUNNER_TEMP}/description.md" \
+            --head "$(< "${RUNNER_TEMP}/head")" --decisions "${RUNNER_TEMP}/decisions.yaml"
