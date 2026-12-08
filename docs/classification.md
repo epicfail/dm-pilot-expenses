@@ -269,7 +269,9 @@ tell the owner which hosts the verification needs and wait for the authorization
 - A description edited with the `GITHUB_TOKEN` of a workflow is not checked again: GitHub starts
   no workflow run for that edit, and the result of the earlier run stays on the head commit, so a
   block altered after a passing run is not refused. It needs write access to this repository,
-  where a workflow on a branch can request `pull-requests: write`; for a pull request from a fork
-  the token is read-only. The `classification` workflow cannot close it.
+  where a workflow on a branch can request `pull-requests: write`. A pull request from a fork can
+  only add workflows that run on its pull request events, such as `pull_request`, and there the
+  token is read-only; `pull_request_target` workflows, whose token can write even for a fork, run
+  only as they are on `main`. The `classification` workflow cannot close it.
 - The owner's confirmation is not recorded in the block.
 - The values are declared: the calculation does not prove that they are true (§3.6).
