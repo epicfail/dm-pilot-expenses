@@ -184,9 +184,11 @@ The `classification` check (`.github/workflows/classification.yml`) reads the de
   decisions file of `main`.
 
 The check runs again when the description is edited and when commits are pushed: after a push,
-update `commit` (step 5). Each run also compares the description and the head of the event that
-started it with the current ones, and is refused when they differ. Re-running a run refused for
-this reason does not clear it: make a new event, for example edit the description.
+update `commit` (step 5). An edit of the description made with the `GITHUB_TOKEN` of a workflow
+starts no run, and the previous result stays on the head commit (see "Limits in step 2"). Each
+run also compares the description and the head of the event that started it with the current
+ones, and is refused when they differ. Re-running a run refused for this reason does not clear
+it: make a new event, for example edit the description.
 
 From specification §6.3. The conditions are the `conditions` fields of the block; a guarantee
 that presupposes one names it in its row of the table below, and the others apply whatever the
@@ -264,5 +266,10 @@ tell the owner which hosts the verification needs and wait for the authorization
 
 - The `classification` check reads the block (see "Pull request description"); it stops the
   merge only while the ruleset of `main` requires it.
+- A description edited with the `GITHUB_TOKEN` of a workflow is not checked again: GitHub starts
+  no workflow run for that edit, and the result of the earlier run stays on the head commit, so a
+  block altered after a passing run is not refused. It needs write access to this repository,
+  where a workflow on a branch can request `pull-requests: write`; for a pull request from a fork
+  the token is read-only. The `classification` workflow cannot close it.
 - The owner's confirmation is not recorded in the block.
 - The values are declared: the calculation does not prove that they are true (§3.6).
